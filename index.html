@@ -1,0 +1,2108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#fff3f7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>小猪打卡</title>
+  <style>
+    :root{
+      --bg: #fff7fb;
+      --card:#ffffff;
+      --ink:#2b2b2b;
+      --muted:#6d6d6d;
+      --line:#f0e6ef;
+      --accent:#ff6aa2;
+      --accent2:#7c5cff;
+      --good:#2fbf71;
+      --shadow: 0 10px 30px rgba(33, 10, 24, .08);
+      --shadow2: 0 6px 18px rgba(33, 10, 24, .06);
+      --radius: 20px;
+    }
+    *{ box-sizing: border-box; }
+    html,body{ height:100%; width:100%; overflow-x:hidden; -webkit-text-size-adjust: 100%; }
+    body{
+      margin:0;
+      font-family: ui-rounded, system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 600px at 20% 0%, rgba(255,106,162,.18), transparent 60%),
+        radial-gradient(1000px 500px at 90% 10%, rgba(124,92,255,.14), transparent 60%),
+        var(--bg);
+      padding-bottom: calc(72px + env(safe-area-inset-bottom));
+      overflow-x: hidden;
+      overscroll-behavior-x: none;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* 漂浮贴纸层 */
+    .stickers{
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      overflow: hidden;
+    }
+    .sticker{
+      position: absolute;
+      font-size: 18px;
+      opacity: .28;
+      filter: blur(.2px);
+      animation: floatUp linear infinite;
+      will-change: transform;
+    }
+    @keyframes floatUp{
+      from { transform: translate3d(0, 24px, 0) rotate(0deg); }
+      to   { transform: translate3d(0, -110vh, 0) rotate(18deg); }
+    }
+
+    .app{
+      position: relative;
+      z-index: 2; /* 在贴纸上方 */
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 14px 14px 0 14px;
+      min-width: 0;
+    }
+
+    .topbar{
+      position: sticky;
+      top: 0;
+      z-index: 6;
+      backdrop-filter: blur(14px);
+      background: rgba(255,247,251,.72);
+      border-bottom: 1px solid rgba(240,230,239,.7);
+      padding: 12px 0;
+      border-radius: 0 0 18px 18px;
+      margin: 0 0 10px 0;
+      width: 100%;
+    }
+    .topbar .row{
+      display:flex; align-items:center; justify-content:space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .title{
+      display:flex; flex-direction:column; gap:4px;
+    }
+    .title h1{
+      font-size: 18px;
+      margin:0;
+      letter-spacing:.3px;
+      display:flex;
+      align-items:center;
+      gap: 8px;
+    }
+    .title .sub{
+      font-size: 12px; color: var(--muted);
+    }
+    .chip{
+      display:inline-flex; align-items:center; gap:8px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(240,230,239,.9);
+      background: rgba(255,255,255,.75);
+      box-shadow: var(--shadow2);
+      font-size: 12px;
+      color: var(--muted);
+      white-space:nowrap;
+    }
+
+    .cards{ display:flex; flex-direction:column; gap: 12px; padding: 10px 0 18px; }
+
+    .card{
+      background: rgba(255,255,255,.86);
+      border: 1px solid rgba(240,230,239,.95);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow2);
+      padding: 14px;
+    }
+
+    .task{
+      display:flex; align-items:center; justify-content:space-between;
+      gap: 12px;
+      padding: 12px 12px;
+      border-radius: 18px;
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.78);
+      box-shadow: 0 8px 20px rgba(33,10,24,.05);
+      cursor: pointer;
+      transition: transform .08s ease;
+      user-select:none;
+    }
+    .task:active{ transform: scale(.99); }
+    .task .left{ display:flex; align-items:center; gap: 12px; min-width:0; }
+    .emoji{
+      width: 44px; height:44px;
+      display:flex; align-items:center; justify-content:center;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(255,106,162,.15), rgba(124,92,255,.12));
+      border: 1px solid rgba(255,106,162,.18);
+      font-size: 22px;
+      flex: 0 0 auto;
+    }
+    #detailEmoji{ cursor:pointer; }
+    #detailEmoji:active{ transform: scale(.96); }
+    .task .meta{ min-width:0; }
+    .task .name{
+      font-size: 15px;
+      font-weight: 800;
+      margin:0;
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+    .task .counts{
+      margin-top: 4px;
+      display:flex; gap: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+    .pill{
+      display:inline-flex; align-items:center; gap:6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.72);
+    }
+
+    .plusBtn{
+      width: 44px; height:44px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(255,106,162,.92), rgba(255,106,162,.72));
+      color: white;
+      font-size: 22px;
+      box-shadow: 0 10px 22px rgba(255,106,162,.22);
+      cursor:pointer;
+      flex: 0 0 auto;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:0;
+      line-height:1;
+      transition: transform .08s ease;
+    }
+    .plusBtn:active{ transform: scale(.98); }
+
+    .btn{
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.78);
+      color: var(--ink);
+      padding: 10px 12px;
+      border-radius: 14px;
+      cursor:pointer;
+      font-weight: 700;
+      box-shadow: var(--shadow2);
+      transition: transform .08s ease;
+    }
+    .btn:active{ transform: scale(.99); }
+    .btn.primary{
+      border: none;
+      background: linear-gradient(135deg, rgba(124,92,255,.92), rgba(124,92,255,.68));
+      color:#fff;
+      box-shadow: 0 12px 24px rgba(124,92,255,.22);
+    }
+    .btn.danger{
+      border: none;
+      background: linear-gradient(135deg, rgba(255,90,90,.92), rgba(255,90,90,.68));
+      color:#fff;
+      box-shadow: 0 12px 24px rgba(255,90,90,.18);
+    }
+    .btn.small{ padding: 8px 10px; border-radius: 12px; font-size: 12px; }
+
+    .grid2{ display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row{ display:flex; align-items:center; justify-content:space-between; gap: 10px; }
+    .muted{ color: var(--muted); }
+    .sectionTitle{
+      display:flex; align-items:center; justify-content:space-between; gap: 10px;
+      margin-bottom: 10px;
+    }
+    .sectionTitle h2{ margin:0; font-size: 15px; }
+    .sectionTitle .right{ display:flex; gap:10px; align-items:center; }
+
+    /* bottom nav */
+    .nav{
+      position: fixed;
+      left: 0; right:0;
+      bottom: 0;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      background: rgba(255,247,251,.78);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(240,230,239,.9);
+      z-index: 6;
+    }
+    .navInner{
+      max-width: 520px;
+      margin: 0 auto;
+      display:grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    .tab{
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      gap: 4px;
+      padding: 10px 8px;
+      border-radius: 16px;
+      border: 1px solid rgba(240,230,239,.9);
+      background: rgba(255,255,255,.72);
+      box-shadow: 0 8px 20px rgba(33,10,24,.05);
+      cursor:pointer;
+      user-select:none;
+    }
+    .tab.active{
+      border: 1px solid rgba(255,106,162,.25);
+      background: linear-gradient(135deg, rgba(255,106,162,.16), rgba(124,92,255,.10));
+    }
+    .tab .ico{ font-size: 18px; }
+    .tab .lbl{ font-size: 12px; color: var(--muted); font-weight: 800; }
+
+    /* modal */
+    .overlay{
+      position: fixed;
+      inset: 0;
+      background: rgba(20,10,16,.35);
+      backdrop-filter: blur(6px);
+      display:none;
+      align-items:flex-end;
+      justify-content:center;
+      padding: 12px;
+      z-index: 20;
+    }
+    .overlay.show{ display:flex; }
+    .modal{
+      width: min(520px, 100%);
+      background: rgba(255,255,255,.92);
+      border: 1px solid rgba(240,230,239,.95);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      padding: 14px;
+      max-height: 86vh;
+      overflow:auto;
+    }
+    .modalHeader{
+      display:flex; align-items:center; justify-content:space-between; gap: 10px;
+      margin-bottom: 10px;
+    }
+    .modalHeader h3{ margin:0; font-size: 15px; }
+    .closeX{
+      width: 38px; height:38px;
+      border-radius: 14px;
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.8);
+      cursor:pointer;
+      font-size: 16px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:0;
+      line-height:1;
+    }
+
+    label{ display:block; font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
+    input[type="text"], input[type="number"], input[type="datetime-local"], select, textarea{
+      width: 100%;
+      padding: 12px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.75);
+      outline: none;
+      font-size: 16px;
+      color: var(--ink);
+    }
+    textarea{ min-height: 86px; resize: vertical; }
+
+    .hint{
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .toast{
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(92px + env(safe-area-inset-bottom));
+      background: rgba(255,255,255,.92);
+      border: 1px solid rgba(240,230,239,.95);
+      border-radius: 16px;
+      box-shadow: var(--shadow2);
+      padding: 10px 12px;
+      display:none;
+      z-index: 50;
+      max-width: 90vw;
+      font-size: 13px;
+    }
+    .toast.show{ display:block; animation: pop .18s ease; }
+    @keyframes pop{ from{ transform: translateX(-50%) translateY(8px); opacity: 0;} to{ transform: translateX(-50%) translateY(0); opacity:1;} }
+
+    .progress{
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(240,230,239,.9);
+      overflow:hidden;
+      border: 1px solid rgba(240,230,239,.95);
+    }
+    .bar{
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(255,106,162,.95), rgba(124,92,255,.85));
+    }
+    .statCard{
+      padding: 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.8);
+      box-shadow: 0 8px 20px rgba(33,10,24,.05);
+    }
+    .statNum{
+      font-size: 26px;
+      font-weight: 900;
+      margin: 2px 0 6px;
+      letter-spacing: .3px;
+    }
+    .empty{
+      padding: 16px;
+      text-align:center;
+      color: var(--muted);
+      border: 1px dashed rgba(240,230,239,.95);
+      border-radius: 18px;
+      background: rgba(255,255,255,.55);
+    }
+
+    .listItem{
+      padding: 12px 12px;
+      border-radius: 18px;
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.78);
+      box-shadow: 0 8px 20px rgba(33,10,24,.05);
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 12px;
+    }
+    .listItem .left{ min-width:0; }
+
+    .listItem .mid{ flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
+    .miniChips{ display:flex; gap:8px; flex-wrap:wrap; }
+    .miniChip{
+      display:inline-flex; align-items:center; gap:6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.75);
+      font-size: 12px;
+      color: rgba(34, 12, 22, .78);
+      line-height: 1;
+      user-select:none;
+      white-space:nowrap;
+    }
+    .miniBars{ width:100%; display:flex; flex-direction:column; gap:6px; }
+    .miniBarRow{ display:flex; align-items:center; gap:10px; width:100%; }
+    .miniBarLabel{ font-size:12px; color: rgba(34, 12, 22, .58); width: 34px; flex: 0 0 auto; }
+    .miniTrack{ flex:1; height:10px; border-radius: 999px; background: rgba(255,255,255,.72); border: 1px solid rgba(240,230,239,.95); overflow:hidden; }
+    .miniFill{ height:100%; width:0%; border-radius: 999px; background: linear-gradient(90deg, rgba(124,92,255,.55), rgba(255,106,162,.55)); }
+    .miniHint{ font-size: 11px; color: rgba(34, 12, 22, .45); white-space:nowrap; }
+
+    .listItem .t{ font-weight: 900; font-size: 13px; margin: 0 0 4px; }
+    .listItem .s{ font-size: 12px; color: var(--muted); line-height: 1.35; word-break: break-word; }
+    .actions{ display:flex; gap: 8px; flex: 0 0 auto; flex-wrap: wrap; justify-content:flex-end; }
+    .iconBtn{
+      width: 38px; height: 38px;
+      border-radius: 14px;
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.8);
+      cursor:pointer;
+      font-size: 15px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:0;
+      line-height:1;
+    }
+
+
+    /* 设置页：任务管理卡片（更稳的布局，避免被按钮挤到竖排） */
+    .manageItem{
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+    }
+    .manageHeader{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 10px;
+      flex-wrap:wrap;
+    }
+    .manageTitle{
+      min-width: 0;
+      flex: 1 1 220px;
+    }
+    .manageActions{
+      display:flex;
+      gap: 8px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+      flex: 0 0 auto;
+    }
+    .manageActions .iconBtn{
+      width: 36px;
+      height: 36px;
+      border-radius: 14px;
+      font-size: 14px;
+    }
+    .manageStats{
+      width: 100%;
+      display:flex;
+      flex-direction:column;
+      gap: 8px;
+    }
+    @media (max-width: 420px){
+      .manageActions{ justify-content:flex-start; }
+      .manageTitle{ flex-basis: 100%; }
+    }
+
+    .footerNote{
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    /* 月历（日历视图） */
+    .calHeader{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .calHeader .left{
+      display:flex; align-items:center; gap: 10px;
+      font-weight: 900;
+    }
+    .calHeader .month{
+      font-size: 16px;
+      letter-spacing: .3px;
+    }
+    .calNav{
+      display:flex; align-items:center; gap: 8px;
+    }
+    .calNavBtn{
+      width: 38px; height: 38px;
+      border-radius: 14px;
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.8);
+      cursor:pointer;
+      font-size: 16px;
+      box-shadow: var(--shadow2);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:0;
+      line-height:1;
+    }
+    .weekRow{
+      display:grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      padding: 6px 2px 8px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align:center;
+    }
+    .calGrid{
+      display:grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      padding: 2px;
+    }
+    .dayCell{
+      position: relative;
+      height: 44px;
+      border-radius: 16px;
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.72);
+      box-shadow: 0 8px 20px rgba(33,10,24,.04);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-weight: 900;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .08s ease, background .12s ease;
+    }
+    .dayCell:active{ transform: scale(.99); }
+    .dayCell.mutedDay{
+      opacity: .35;
+      cursor: default;
+    }
+    .dayCell.has{
+      border: 1px solid rgba(255,106,162,.30);
+      background: linear-gradient(135deg, rgba(255,106,162,.10), rgba(124,92,255,.06));
+    }
+    .dayCell.selected{
+      box-shadow: 0 14px 30px rgba(255,106,162,.16);
+      border: 1px solid rgba(255,106,162,.42);
+      background: linear-gradient(135deg, rgba(255,106,162,.16), rgba(124,92,255,.10));
+    }
+    .badge{
+      position:absolute;
+      top: -6px;
+      left: -6px;
+      right: auto;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: rgba(255,200,120,.95);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      border: 2px solid rgba(255,255,255,.9);
+      box-shadow: 0 10px 18px rgba(255,200,120,.25);
+    }
+    .tinyDot{
+      position:absolute;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 6px;
+      height: 6px;
+      border-radius: 99px;
+      background: rgba(255,106,162,.70);
+      opacity: .7;
+    }
+
+    .hidden{ display:none !important; }
+  
+    /* v3: 设置页全年 365 格（7行横向滑） */
+    .yearCard{
+      padding: 14px;
+      border-radius: var(--radius);
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.80);
+      box-shadow: 0 8px 20px rgba(33,10,24,.05);
+    }
+    .yearHeader{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .yearTitle{
+      min-width:0;
+      flex: 1 1 auto;
+      display:flex;
+      align-items:center;
+      gap: 10px;
+    }
+    .yearTitle .emoji{
+      width: 40px; height:40px;
+      border-radius: 14px;
+      font-size: 20px;
+    }
+    .yearTitle .name{
+      font-size: 14px;
+      font-weight: 900;
+      margin: 0;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+    .yearMeta{
+      margin-top: 4px;
+      display:flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .yearPill{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(240,230,239,.95);
+      background: rgba(255,255,255,.72);
+      line-height: 1;
+      user-select:none;
+      white-space:nowrap;
+    }
+    .yearGridWrap{
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      padding-bottom: 6px;
+      border-radius: 16px;
+    }
+    .yearGrid{
+      display: grid;
+      grid-auto-flow: row;
+      grid-template-rows: repeat(var(--rows, 8), 18px);
+      grid-template-columns: repeat(var(--cols, 46), 18px);
+      gap: 5px;
+      padding: 10px 10px 8px;
+      background: rgba(255,247,251,.55);
+      border: 1px solid rgba(240,230,239,.95);
+      border-radius: 18px;
+    }
+    .daySq{
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: rgba(34,12,22,.08);
+      border: 1px solid rgba(34,12,22,.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      line-height: 1;
+      user-select: none;
+    }
+    .daySq.on{
+      background: rgba(255,255,255,.92);
+      border: 1px solid rgba(34,12,22,.18);
+      box-shadow: none;
+    }
+    .daySq.on::after{
+      content: "🐽";
+    }
+    .yearLegend{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      margin-top: 8px;
+      color: rgba(34,12,22,.55);
+      font-size: 11px;
+    }
+    .yearLegend .dots{
+      display:flex; align-items:center; gap: 6px;
+      white-space:nowrap;
+    }
+
+    /* v3.2: 图例使用同款小格子（含🐽） */
+    .yearLegend .legendSq{
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+    }
+    .yearLegend .dot{
+      width: 10px; height: 10px; border-radius: 3px;
+      background: rgba(34,12,22,.08);
+      border: 1px solid rgba(34,12,22,.06);
+    }
+    .yearLegend .dot.on{
+      background: rgba(255,106,162,.95);
+      border: 1px solid rgba(255,106,162,.35);
+    }
+  
+    /* v3.1: 固定粉框，只有小格子区域左右滑动 */
+    .yearGridWrap{
+      background: rgba(255,230,243,.55) !important;
+      border: 1px solid rgba(255,190,220,.70) !important;
+      border-radius: 18px !important;
+      padding: 10px !important;
+      max-width: 100% !important;
+      overflow-x: auto !important;
+      overflow-y: hidden !important;
+      -webkit-overflow-scrolling: touch !important;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.55);
+    }
+    .yearGrid{
+      display: inline-grid !important;   /* shrink-to-fit so parent doesn't expand */
+      width: max-content !important;
+      grid-auto-flow: row !important;
+      grid-template-rows: repeat(var(--rows, 8), 18px) !important;
+      grid-template-columns: repeat(var(--cols, 46), 18px) !important;
+      gap: 5px !important;
+
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      padding: 0 !important;
+      min-height: auto !important;
+    }
+
+  
+    /* v3.2: 设置页只显示完成率，去掉次数/连续 */
+    .yearHeader{ margin-bottom: 8px !important; }
+
+  </style>
+</head>
+<body>
+  <div class="stickers" id="stickers" aria-hidden="true"></div>
+
+  <div class="topbar">
+    <div class="row">
+      <div class="title">
+        <h1 id="topTitle">🐷 小猪打卡</h1>
+        <div class="sub" id="topSub">小猪今天也要乖乖打卡</div>
+      </div>
+      <div class="chip" id="todayChip">📅</div>
+    </div>
+  </div>
+
+  <div class="app">
+    <!-- 打卡页 -->
+    <section id="view-checkin" class="view">
+      <div class="sectionTitle">
+        <h2>任务</h2>
+        <div class="right">
+          <button class="btn primary" id="btnAddTask">敏敏来一个好习惯</button>
+        </div>
+      </div>
+
+      <div id="taskList" class="cards"></div>
+      <div id="emptyTasks" class="empty hidden">还没有任务。先点右上角「新建任务」。</div>
+    </section>
+
+    <!-- 统计页 -->
+    <section id="view-stats" class="view hidden">
+      <div class="card">
+        <div class="sectionTitle">
+          <h2>统计</h2>
+          <div class="right"><span class="chip" id="statsHint">🍓 月历在下面</span></div>
+        </div>
+
+        <label>选择任务</label>
+        <select id="statsTaskSelect"></select>
+
+        <div style="height:12px"></div>
+
+        <div class="grid2">
+          <div class="statCard">
+            <div class="muted">本月次数</div>
+            <div class="statNum" id="statMonthNum">0</div>
+            <div id="monthGoalWrap" class="hidden">
+              <div class="row" style="margin: 8px 0 8px;">
+                <div class="muted" id="monthGoalText">0/0</div>
+                <button class="btn small" id="btnEditMonthGoal">设置目标</button>
+                </div>
+              <div class="progress"><div class="bar" id="monthBar"></div></div>
+            </div>
+            <div id="monthNoGoalWrap" class="row" style="margin-top:10px;">
+              <div class="muted">未设置目标</div>
+              <button class="btn small" id="btnSetMonthGoal">设置目标</button>
+            </div>
+          </div>
+
+          <div class="statCard">
+            <div class="muted">本年次数</div>
+            <div class="statNum" id="statYearNum">0</div>
+            <div id="yearGoalWrap" class="hidden">
+              <div class="row" style="margin: 8px 0 8px;">
+                <div class="muted" id="yearGoalText">0/0</div>
+                <button class="btn small" id="btnEditYearGoal">设置目标</button>
+                </div>
+              <div class="progress"><div class="bar" id="yearBar"></div></div>
+            </div>
+            <div id="yearNoGoalWrap" class="row" style="margin-top:10px;">
+              <div class="muted">未设置目标</div>
+              <button class="btn small" id="btnSetYearGoal">设置目标</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="footerNote">目标可有可无。设置了才显示进度条。</div>
+      </div>
+
+      <!-- 月历卡片（你要的这种） -->
+      <div class="card">
+        <div class="calHeader">
+          <div class="left">
+            <span style="font-size:16px">📅</span>
+            <span class="month" id="calMonthText">2026-01</span>
+          </div>
+          <div class="calNav">
+            <button class="calNavBtn" id="calPrev" title="上个月">‹</button>
+            <button class="calNavBtn" id="calNext" title="下个月">›</button>
+          </div>
+        </div>
+
+        <div class="weekRow">
+          <div>周一</div><div>周二</div><div>周三</div><div>周四</div><div>周五</div><div>周六</div><div>周日</div>
+        </div>
+
+        <div class="calGrid" id="calGrid"></div>
+
+        <div style="height:12px"></div>
+
+        <div class="sectionTitle">
+          <h2 id="dayTitle">当日记录</h2>
+          <div class="right">
+            <button class="btn primary small" id="btnDayAdd">＋ 啦啦/噜噜</button>
+          </div>
+        </div>
+        <div id="dayList" class="cards"></div>
+        <div id="dayEmpty" class="empty hidden">这天还没有记录。点右上角补录一条。</div>
+
+        <div class="footerNote">小圆点=当天有记录，小黄泡泡=当天次数。</div>
+      </div>
+    </section>
+
+    <!-- 设置页 -->
+    <section id="view-settings" class="view hidden">
+      <div class="card">
+        <div class="sectionTitle">
+          <h2>设置</h2>
+        </div>
+
+        <div class="row" style="margin-bottom: 12px;">
+          <button class="btn" id="btnExport">导出数据</button>
+          <div class="chip" style="margin-left:auto;">🧾 备份一下更安心</div>
+        </div>
+
+        <div class="sectionTitle" style="margin-top: 4px;">
+          <h2>全年打卡表</h2>
+        </div>
+
+        <div id="settingsGridList" class="cards"></div>
+        <div id="emptySettingsGrid" class="empty hidden">还没有任务。先去「打卡」页创建任务。</div>
+
+        <div class="footerNote">
+          设置页只保留导出。下面是每个任务的全年 365 格：当天打卡过（不管几次）就亮一格。
+        </div>
+      </div>
+    </section>
+
+    <!-- 任务详情页（覆盖式） -->
+    <section id="view-detail" class="view hidden">
+      <div class="card">
+        <div class="row" style="margin-bottom: 10px;">
+          <button class="btn" id="btnBackFromDetail">← 返回</button>
+          <div class="chip" id="detailChip">✨</div>
+        </div>
+
+        <div class="row" style="align-items:flex-start;">
+          <div style="display:flex; gap:12px; align-items:center; min-width:0;">
+            <div class="emoji" id="detailEmoji">🐷</div>
+            <div style="min-width:0;">
+              <div style="font-weight:900; font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" id="detailName">任务</div>
+              <div class="muted" style="font-size:12px; margin-top:4px;" id="detailCounts">—</div>
+            </div>
+          </div>
+          <button class="plusBtn" id="btnDetailQuickAdd" title="打卡">+</button>
+        </div>
+
+        <div style="height:12px"></div>
+        <div class="sectionTitle">
+          <h2>敏敏棒棒</h2>
+          <div class="right">
+            <button class="btn" id="btnDetailAdd">敏敏记得补卡</button>
+            <button class="btn danger" id="btnDetailDeleteData">删除数据</button>
+          </div>
+        </div>
+
+        <div id="recordList" class="cards"></div>
+        <div id="emptyRecords" class="empty hidden">还没有记录。点右上角补录或直接按「+」。</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- bottom nav -->
+  <div class="nav">
+    <div class="navInner">
+      <div class="tab active" data-tab="checkin">
+        <div class="ico">🐷</div>
+        <div class="lbl">打卡</div>
+      </div>
+      <div class="tab" data-tab="stats">
+        <div class="ico">📅</div>
+        <div class="lbl">月历</div>
+      </div>
+      <div class="tab" data-tab="settings">
+        <div class="ico">⚙️</div>
+        <div class="lbl">设置</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modals -->
+  <div class="overlay" id="overlayTask">
+    <div class="modal">
+      <div class="modalHeader">
+        <h3 id="taskModalTitle">新建任务</h3>
+        <button class="closeX" id="closeTask">✕</button>
+      </div>
+
+      <label>任务名称</label>
+      <input type="text" id="taskName" placeholder="比如：喝水 / 早睡放下手机 / 护腕" />
+
+      <label>图标（emoji）</label>
+      <input type="text" id="taskEmoji" placeholder="比如：💧🌙🧤📒" maxlength="4"/>
+
+      <div class="hint">名称和图标都由你自己输入。想换随时能改。</div>
+
+      <div style="height:12px"></div>
+      <div class="row">
+        <button class="btn" id="cancelTask">取消</button>
+        <button class="btn primary" id="saveTask">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlayLog">
+    <div class="modal">
+      <div class="modalHeader">
+        <h3 id="logModalTitle">打卡</h3>
+        <button class="closeX" id="closeLog">✕</button>
+      </div>
+
+      <div class="row" style="justify-content:flex-start;">
+        <div class="emoji" id="logEmoji">🐷</div>
+        <div style="min-width:0;">
+          <div style="font-weight:900;" id="logTaskName">任务</div>
+          <div class="muted" style="font-size:12px; margin-top:4px;">可改时间用来补录过去的打卡</div>
+        </div>
+      </div>
+
+      <label>日期与时间</label>
+      <input type="datetime-local" id="logTime" />
+
+      <label>备注（可选）</label>
+      <textarea id="logNote" placeholder="写一句也行，比如：下午头痛，补水"></textarea>
+
+      <div style="height:12px"></div>
+      <div class="row">
+        <button class="btn danger hidden" id="deleteRecordBtn">删除</button>
+        <div style="flex:1"></div>
+        <button class="btn" id="cancelLog">取消</button>
+        <button class="btn primary" id="saveLog">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlayGoal">
+    <div class="modal">
+      <div class="modalHeader">
+        <h3 id="goalModalTitle">设置目标</h3>
+        <button class="closeX" id="closeGoal">✕</button>
+      </div>
+
+      <div class="row" style="justify-content:flex-start;">
+        <div class="emoji" id="goalEmoji">🎯</div>
+        <div style="min-width:0;">
+          <div style="font-weight:900;" id="goalTaskName">任务</div>
+          <div class="muted" style="font-size:12px; margin-top:4px;" id="goalTypeHint">—</div>
+        </div>
+      </div>
+
+      <label>目标次数（填 0 或留空 = 不启用目标）</label>
+      <input type="number" id="goalValue" placeholder="比如：20" min="0"/>
+
+      <div class="hint">不想用目标就填 0（或清空），统计页只显示次数。</div>
+
+      <div style="height:12px"></div>
+      <div class="row">
+        <button class="btn" id="cancelGoal">取消</button>
+        <button class="btn primary" id="saveGoal">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">已记录</div>
+
+<script>
+const STORAGE_KEY = "mm_pig_checkin_v2";
+
+function uid(prefix="id"){
+  return prefix + "_" + Math.random().toString(16).slice(2) + "_" + Date.now().toString(16);
+}
+function now(){ return new Date(); }
+function pad2(n){ return String(n).padStart(2,"0"); }
+function toDatetimeLocalValue(d){
+  return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+function parseDatetimeLocalValue(v){
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v);
+  if(!m) return new Date();
+  const [_, y, mo, da, hh, mm] = m;
+  return new Date(Number(y), Number(mo)-1, Number(da), Number(hh), Number(mm), 0, 0);
+}
+function fmtTime(ts){
+  const d = new Date(ts);
+  const y = d.getFullYear();
+  const mo = d.getMonth()+1;
+  const da = d.getDate();
+  const hh = pad2(d.getHours());
+  const mm = pad2(d.getMinutes());
+  return `${y}/${mo}/${da} ${hh}:${mm}`;
+}
+function dayKey(d){
+  return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+}
+function isSameDay(a, b){
+  return a.getFullYear()===b.getFullYear()
+    && a.getMonth()===b.getMonth()
+    && a.getDate()===b.getDate();
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return { tasks: [], records: [] };
+    const s = JSON.parse(raw);
+    if(!s.tasks) s.tasks = [];
+    if(!s.records) s.records = [];
+    if(!s.ui) s.ui = {};
+    s.tasks.forEach((t,i)=>{
+      if(typeof t.order !== "number") t.order = i;
+      if(t.monthGoal === undefined) t.monthGoal = null;
+      if(t.yearGoal === undefined) t.yearGoal = null;
+      if(!t.createdAt) t.createdAt = Date.now();
+      if(!t.emoji) t.emoji = "🐷";
+    });
+    return s;
+  }catch(e){
+    return { tasks: [], records: [] };
+  }
+}
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+let state = loadState();
+
+/** UI refs */
+const todayChip = document.getElementById("todayChip");
+const topSub = document.getElementById("topSub");
+const stickers = document.getElementById("stickers");
+
+const viewCheckin = document.getElementById("view-checkin");
+const viewStats = document.getElementById("view-stats");
+const viewSettings = document.getElementById("view-settings");
+const viewDetail = document.getElementById("view-detail");
+
+const taskList = document.getElementById("taskList");
+const emptyTasks = document.getElementById("emptyTasks");
+
+const manageList = document.getElementById("manageList");
+const emptyManage = document.getElementById("emptyManage");
+
+const statsTaskSelect = document.getElementById("statsTaskSelect");
+const statMonthNum = document.getElementById("statMonthNum");
+const statYearNum = document.getElementById("statYearNum");
+
+const monthGoalWrap = document.getElementById("monthGoalWrap");
+const yearGoalWrap = document.getElementById("yearGoalWrap");
+const monthNoGoalWrap = document.getElementById("monthNoGoalWrap");
+const yearNoGoalWrap = document.getElementById("yearNoGoalWrap");
+const monthGoalText = document.getElementById("monthGoalText");
+const yearGoalText = document.getElementById("yearGoalText");
+const monthBar = document.getElementById("monthBar");
+const yearBar = document.getElementById("yearBar");
+
+const btnSetMonthGoal = document.getElementById("btnSetMonthGoal");
+const btnSetYearGoal = document.getElementById("btnSetYearGoal");
+const btnEditMonthGoal = document.getElementById("btnEditMonthGoal");
+const btnEditYearGoal = document.getElementById("btnEditYearGoal");
+
+const btnClearMonthGoal = document.getElementById("btnClearMonthGoal");
+const btnClearYearGoal = document.getElementById("btnClearYearGoal");
+/** calendar refs */
+const calMonthText = document.getElementById("calMonthText");
+const calPrev = document.getElementById("calPrev");
+const calNext = document.getElementById("calNext");
+const calGrid = document.getElementById("calGrid");
+const dayTitle = document.getElementById("dayTitle");
+const dayList = document.getElementById("dayList");
+const dayEmpty = document.getElementById("dayEmpty");
+const btnDayAdd = document.getElementById("btnDayAdd");
+
+/** detail refs */
+const btnBackFromDetail = document.getElementById("btnBackFromDetail");
+const detailEmoji = document.getElementById("detailEmoji");
+const detailName = document.getElementById("detailName");
+const detailCounts = document.getElementById("detailCounts");
+const detailChip = document.getElementById("detailChip");
+
+// 点击详情页标题左侧emoji：编辑任务标题与emoji
+if(detailEmoji){
+  detailEmoji.title = "点我修改标题和emoji";
+  detailEmoji.addEventListener("click", (e)=>{
+    e.stopPropagation();
+    if(!currentDetailTaskId) return;
+    openTaskModal(currentDetailTaskId);
+  });
+}
+const btnDetailQuickAdd = document.getElementById("btnDetailQuickAdd");
+const btnDetailAdd = document.getElementById("btnDetailAdd");
+const btnDetailDeleteData = document.getElementById("btnDetailDeleteData");
+const recordList = document.getElementById("recordList");
+const emptyRecords = document.getElementById("emptyRecords");
+
+/** Modals */
+const overlayTask = document.getElementById("overlayTask");
+const overlayLog = document.getElementById("overlayLog");
+const overlayGoal = document.getElementById("overlayGoal");
+
+const taskModalTitle = document.getElementById("taskModalTitle");
+const taskName = document.getElementById("taskName");
+const taskEmoji = document.getElementById("taskEmoji");
+const saveTaskBtn = document.getElementById("saveTask");
+const cancelTaskBtn = document.getElementById("cancelTask");
+const closeTaskBtn = document.getElementById("closeTask");
+
+const logModalTitle = document.getElementById("logModalTitle");
+const logEmoji = document.getElementById("logEmoji");
+const logTaskName = document.getElementById("logTaskName");
+const logTime = document.getElementById("logTime");
+const logNote = document.getElementById("logNote");
+const saveLogBtn = document.getElementById("saveLog");
+const cancelLogBtn = document.getElementById("cancelLog");
+const closeLogBtn = document.getElementById("closeLog");
+const deleteRecordBtn = document.getElementById("deleteRecordBtn");
+
+const goalModalTitle = document.getElementById("goalModalTitle");
+const goalEmoji = document.getElementById("goalEmoji");
+const goalTaskName = document.getElementById("goalTaskName");
+const goalTypeHint = document.getElementById("goalTypeHint");
+const goalValue = document.getElementById("goalValue");
+const saveGoalBtn = document.getElementById("saveGoal");
+const cancelGoalBtn = document.getElementById("cancelGoal");
+const closeGoalBtn = document.getElementById("closeGoal");
+
+const toast = document.getElementById("toast");
+
+/** Buttons */
+document.getElementById("btnAddTask").addEventListener("click", ()=> openTaskModal());
+const __btnAddTask2 = document.getElementById("btnAddTask2");
+if(__btnAddTask2){ __btnAddTask2.addEventListener("click", ()=> openTaskModal()); }
+document.getElementById("btnExport").addEventListener("click", exportData);
+const __importFile = document.getElementById("importFile");
+if(__importFile){ __importFile.addEventListener("change", importDataFile); }
+/** Tab nav */
+document.querySelectorAll(".tab").forEach(tab=>{
+  tab.addEventListener("click", ()=>{
+    const t = tab.dataset.tab;
+    switchTab(t);
+  });
+});
+
+function setTodayUI(){
+  const d = now();
+  todayChip.textContent = `📅 ${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
+  topSub.textContent = "小猪今天也要乖乖打卡";
+}
+setTodayUI();
+
+/** 漂浮贴纸生成 */
+function seedStickers(){
+  const emojis = ["🐷","🍓","⭐️","💗","✨","🍬","🫧"];
+  const count = 14; // 不要太密
+  stickers.innerHTML = "";
+  const vw = Math.max(document.documentElement.clientWidth, 360);
+
+  for(let i=0;i<count;i++){
+    const el = document.createElement("div");
+    el.className = "sticker";
+    el.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+    const left = Math.random() * (vw - 20);
+    const delay = Math.random() * 6;
+    const duration = 18 + Math.random()*18;
+    const size = 14 + Math.random()*10;
+
+    el.style.left = left + "px";
+    el.style.bottom = (-20 - Math.random()*240) + "px";
+    el.style.animationDelay = (-delay) + "s";
+    el.style.animationDuration = duration + "s";
+    el.style.fontSize = size + "px";
+    el.style.opacity = (0.16 + Math.random()*0.18).toFixed(2);
+    stickers.appendChild(el);
+  }
+}
+seedStickers();
+window.addEventListener("resize", ()=> {
+  clearTimeout(window.__stR);
+  window.__stR = setTimeout(seedStickers, 180);
+});
+
+/** ========= 视图切换 ========= */
+let currentTab = "checkin";
+let currentDetailTaskId = null;
+
+function hideAllViews(){
+  [viewCheckin, viewStats, viewSettings, viewDetail].forEach(v=>v.classList.add("hidden"));
+}
+function setActiveTabUI(tabName){
+  document.querySelectorAll(".tab").forEach(t=>{
+    t.classList.toggle("active", t.dataset.tab === tabName);
+  });
+}
+function switchTab(tabName){
+  currentTab = tabName;
+  currentDetailTaskId = null;
+  hideAllViews();
+  setActiveTabUI(tabName);
+  if(tabName === "checkin") viewCheckin.classList.remove("hidden");
+  else if(tabName === "stats") viewStats.classList.remove("hidden");
+  else if(tabName === "settings") viewSettings.classList.remove("hidden");
+  renderAll();
+}
+
+/** ========= 统计工具 ========= */
+function getRecordsForTask(taskId){
+  return state.records.filter(r=>r.taskId === taskId);
+}
+function getCounts(taskId){
+  const d = now();
+  const y = d.getFullYear();
+  const m = d.getMonth();
+  const recs = getRecordsForTask(taskId);
+  let month = 0, year = 0, today = 0;
+  for(const r of recs){
+    const rd = new Date(r.ts);
+    if(rd.getFullYear() === y) year++;
+    if(rd.getFullYear() === y && rd.getMonth() === m) month++;
+    if(isSameDay(rd, d)) today++;
+  }
+  return { today, month, year };
+}
+
+/** ========= 月历逻辑 ========= */
+let calYear = now().getFullYear();
+let calMonth = now().getMonth(); // 0-11
+let calSelectedDay = dayKey(now()); // yyyy-mm-dd
+
+function shiftMonth(delta){
+  const d = new Date(calYear, calMonth + delta, 1);
+  calYear = d.getFullYear();
+  calMonth = d.getMonth();
+  // default select 1st of month
+  const dd = new Date(calYear, calMonth, 1);
+  calSelectedDay = dayKey(dd);
+  renderCalendarAndDay();
+}
+
+calPrev.addEventListener("click", ()=> shiftMonth(-1));
+calNext.addEventListener("click", ()=> shiftMonth(+1));
+
+btnDayAdd.addEventListener("click", ()=>{
+  const taskId = statsTaskSelect.value;
+  if(!taskId) return;
+  const t = state.tasks.find(x=>x.id===taskId);
+  if(!t) return;
+  const targetDate = parseDayKey(calSelectedDay);
+  // 预填该日期 + 当前时刻
+  const n = now();
+  const preset = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate(), n.getHours(), n.getMinutes(), 0, 0);
+  openLogModal({ taskId, mode: "new", presetTs: preset.getTime() });
+});
+
+function parseDayKey(k){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k);
+  if(!m) return now();
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0,0,0,0);
+}
+
+function monthLabel(y, m0){
+  return `${y}-${pad2(m0+1)}`;
+}
+
+function getMonthCountsByDay(taskId, y, m0){
+  const map = {}; // dayKey -> count
+  for(const r of state.records){
+    if(r.taskId !== taskId) continue;
+    const d = new Date(r.ts);
+    if(d.getFullYear() !== y) continue;
+    if(d.getMonth() !== m0) continue;
+    const k = dayKey(d);
+    map[k] = (map[k] || 0) + 1;
+  }
+  return map;
+}
+
+/** week starts Monday */
+function getGridDates(y, m0){
+  const first = new Date(y, m0, 1);
+  const firstDow = (first.getDay() + 6) % 7; // 0=Mon ... 6=Sun
+  const start = new Date(y, m0, 1 - firstDow);
+  const dates = [];
+  for(let i=0;i<42;i++){
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    dates.push(d);
+  }
+  return dates;
+}
+
+function renderCalendarAndDay(){
+  const taskId = statsTaskSelect.value;
+  calMonthText.textContent = monthLabel(calYear, calMonth);
+
+  calGrid.innerHTML = "";
+  if(!taskId){
+    // no task
+    for(let i=0;i<42;i++){
+      const cell = document.createElement("div");
+      cell.className = "dayCell mutedDay";
+      cell.textContent = "";
+      calGrid.appendChild(cell);
+    }
+    dayTitle.textContent = "当日记录";
+    dayList.innerHTML = "";
+    dayEmpty.classList.remove("hidden");
+    return;
+  }
+
+  const countsMap = getMonthCountsByDay(taskId, calYear, calMonth);
+  const dates = getGridDates(calYear, calMonth);
+
+  // ensure selected day is within current month view
+  const sd = parseDayKey(calSelectedDay);
+  if(sd.getFullYear() !== calYear || sd.getMonth() !== calMonth){
+    calSelectedDay = dayKey(new Date(calYear, calMonth, 1));
+  }
+
+  dates.forEach(d=>{
+    const inMonth = (d.getFullYear() === calYear && d.getMonth() === calMonth);
+    const k = dayKey(d);
+    const c = countsMap[k] || 0;
+
+    const cell = document.createElement("div");
+    cell.className = "dayCell";
+    cell.textContent = String(d.getDate());
+
+    if(!inMonth){
+      cell.classList.add("mutedDay");
+      cell.style.cursor = "default";
+    }else{
+      if(c > 0) cell.classList.add("has");
+      if(k === calSelectedDay) cell.classList.add("selected");
+
+      if(c > 0){
+        const dot = document.createElement("div");
+        dot.className = "tinyDot";
+        cell.appendChild(dot);
+
+        const badge = document.createElement("div");
+        badge.className = "badge";
+        badge.textContent = (c > 99) ? "99+" : String(c);
+        cell.appendChild(badge);
+      }
+
+      cell.addEventListener("click", ()=>{
+        calSelectedDay = k;
+        renderCalendarAndDay();
+      });
+    }
+
+    calGrid.appendChild(cell);
+  });
+
+  renderDayPanel(taskId);
+}
+
+function renderDayPanel(taskId){
+  const d = parseDayKey(calSelectedDay);
+  dayTitle.textContent = `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} 记录`;
+
+  // list records on selected day
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0,0,0,0).getTime();
+  const end = new Date(d.getFullYear(), d.getMonth(), d.getDate()+1, 0,0,0,0).getTime();
+
+  const recs = state.records
+    .filter(r=>r.taskId===taskId && r.ts>=start && r.ts<end)
+    .slice()
+    .sort((a,b)=>b.ts-a.ts);
+
+  dayList.innerHTML = "";
+  dayEmpty.classList.toggle("hidden", recs.length !== 0);
+
+  for(const r of recs){
+    const item = document.createElement("div");
+    item.className = "listItem";
+
+    const left = document.createElement("div");
+    left.className = "left";
+    left.innerHTML = `
+      <p class="t">${fmtTime(r.ts).split(" ")[1]}</p>
+      <div class="s">${r.note ? escapeHtml(r.note) : "（无备注）"}</div>
+    `;
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const edit = document.createElement("button");
+    edit.className = "iconBtn";
+    edit.textContent = "✎";
+    edit.title = "编辑";
+    edit.addEventListener("click", ()=> openLogModal({ taskId, mode:"edit", recordId: r.id }));
+
+    const del = document.createElement("button");
+    del.className = "iconBtn";
+    del.textContent = "🗑";
+    del.title = "删除";
+    del.addEventListener("click", ()=>{
+      if(confirm("确定删除这条记录吗？")){
+        deleteRecord(r.id);
+      }
+    });
+
+    actions.append(edit, del);
+    item.append(left, actions);
+    dayList.appendChild(item);
+  }
+}
+
+/** ========= 渲染 ========= */
+function sortTasks(tasks){
+  return [...tasks].sort((a,b)=>(a.order??0)-(b.order??0));
+}
+function renderCheckin(){
+  const tasks = sortTasks(state.tasks);
+  taskList.innerHTML = "";
+  emptyTasks.classList.toggle("hidden", tasks.length !== 0);
+
+  for(const t of tasks){
+    const counts = getCounts(t.id);
+
+    const row = document.createElement("div");
+    row.className = "task";
+    row.addEventListener("click", (e)=>{
+      if(e.target && e.target.classList.contains("plusBtn")) return;
+      openDetail(t.id);
+    });
+
+    const left = document.createElement("div");
+    left.className = "left";
+    left.innerHTML = `
+      <div class="emoji">${escapeHtml(t.emoji || "🐷")}</div>
+      <div class="meta">
+        <p class="name">${escapeHtml(t.name)}</p>
+        <div class="counts">
+          <span class="pill">🧾 今日 <b>${counts.today}</b></span>
+          <span class="pill">📆 本月 <b>${counts.month}</b></span>
+        </div>
+      </div>
+    `;
+
+    const plus = document.createElement("button");
+    plus.className = "plusBtn";
+    plus.textContent = "+";
+    plus.addEventListener("click", (e)=>{
+      e.stopPropagation();
+      openLogModal({ taskId: t.id, mode: "new" });
+    });
+
+    row.appendChild(left);
+    row.appendChild(plus);
+    taskList.appendChild(row);
+  }
+}
+function renderStats(){
+  const tasks = sortTasks(state.tasks);
+  const prevSelected = (state.ui && state.ui.statsTaskId) ? state.ui.statsTaskId : statsTaskSelect.value;
+  statsTaskSelect.innerHTML = "";
+  if(tasks.length === 0){
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "先去创建任务";
+    statsTaskSelect.appendChild(opt);
+    statMonthNum.textContent = "0";
+    statYearNum.textContent = "0";
+    monthGoalWrap.classList.add("hidden");
+    yearGoalWrap.classList.add("hidden");
+    monthNoGoalWrap.classList.remove("hidden");
+    yearNoGoalWrap.classList.remove("hidden");
+    btnSetMonthGoal.disabled = true;
+    btnSetYearGoal.disabled = true;
+    btnDayAdd.disabled = true;
+    renderCalendarAndDay();
+    return;
+  }
+  btnSetMonthGoal.disabled = false;
+  btnSetYearGoal.disabled = false;
+  btnDayAdd.disabled = false;
+
+  for(const t of tasks){
+    const opt = document.createElement("option");
+    opt.value = t.id;
+    opt.textContent = `${t.emoji || "🐷"} ${t.name}`;
+    statsTaskSelect.appendChild(opt);
+  }
+  if(!prevSelected || !tasks.some(t=>t.id===prevSelected)){
+    statsTaskSelect.value = tasks[0].id;
+  }else{
+    statsTaskSelect.value = prevSelected;
+  }
+
+  if(!state.ui) state.ui = {};
+  state.ui.statsTaskId = statsTaskSelect.value;
+  saveState();
+
+  const taskId = statsTaskSelect.value;
+  const t = state.tasks.find(x=>x.id===taskId);
+  const c = getCounts(taskId);
+
+  statMonthNum.textContent = String(c.month);
+  statYearNum.textContent = String(c.year);
+
+  if(t && typeof t.monthGoal === "number" && t.monthGoal > 0){
+    monthNoGoalWrap.classList.add("hidden");
+    monthGoalWrap.classList.remove("hidden");
+    monthGoalText.textContent = `${c.month}/${t.monthGoal}`;
+    monthBar.style.width = `${Math.min(100, (c.month / t.monthGoal) * 100)}%`;
+  }else{
+    monthGoalWrap.classList.add("hidden");
+    monthNoGoalWrap.classList.remove("hidden");
+  }
+
+  if(t && typeof t.yearGoal === "number" && t.yearGoal > 0){
+    yearNoGoalWrap.classList.add("hidden");
+    yearGoalWrap.classList.remove("hidden");
+    yearGoalText.textContent = `${c.year}/${t.yearGoal}`;
+    yearBar.style.width = `${Math.min(100, (c.year / t.yearGoal) * 100)}%`;
+  }else{
+    yearGoalWrap.classList.add("hidden");
+    yearNoGoalWrap.classList.remove("hidden");
+  }
+
+  renderCalendarAndDay();
+}
+function renderSettings(){
+  const tasks = sortTasks(state.tasks);
+  const gridList = document.getElementById("settingsGridList");
+  const empty = document.getElementById("emptySettingsGrid");
+  if(!gridList || !empty) return;
+
+  gridList.innerHTML = "";
+  empty.classList.toggle("hidden", tasks.length !== 0);
+
+  const y = now().getFullYear();
+  const yearStart = new Date(y, 0, 1, 0,0,0,0).getTime();
+  const nextYearStart = new Date(y+1, 0, 1, 0,0,0,0).getTime();
+
+  const daySetByTask = new Map();
+  for(const t of tasks){ daySetByTask.set(t.id, new Set()); }
+
+  for(const r of state.records){
+    if(r.ts < yearStart || r.ts >= nextYearStart) continue;
+    const set = daySetByTask.get(r.taskId);
+    if(!set) continue;
+    set.add(dayKey(new Date(r.ts)));
+  }
+
+  for(const t of tasks){
+    const set = daySetByTask.get(t.id) || new Set();
+    const daysDone = set.size;            // 今年打卡过的“天数”
+    const pct = Math.round((daysDone / 365) * 100);
+
+    const card = document.createElement("div");
+    card.className = "yearCard";
+
+    const header = document.createElement("div");
+    header.className = "yearHeader";
+
+    const title = document.createElement("div");
+    title.className = "yearTitle";
+    title.innerHTML = `
+      <div class="emoji">${escapeHtml(t.emoji || "🐷")}</div>
+      <div style="min-width:0;">
+        <p class="name" style="display:flex;align-items:baseline;gap:8px;">
+          <span>${escapeHtml(t.name)}</span>
+          <span style="font-weight:700;font-size:12px;color: rgba(34,12,22,.55);">完成率 ${pct}%</span>
+        </p>
+      </div>
+    `;
+    header.appendChild(title);
+    card.appendChild(header);
+
+    const wrap = document.createElement("div");
+    wrap.className = "yearGridWrap";
+    const grid = document.createElement("div");
+    grid.className = "yearGrid";
+
+    // v6: 365格按日期顺序从左到右填充（不按星期对齐）
+    const _rows = 8;
+    const _cols = Math.ceil(365 / _rows);
+    grid.style.setProperty("--rows", _rows);
+    grid.style.setProperty("--cols", _cols);
+
+    // v7: 365格按“打卡天数”顺序填充：有打卡就从第1格起依次🐽，不打卡不留空
+    const doneKeys = Array.from(set).sort(); // YYYY-MM-DD
+    for(let i=0;i<365;i++){
+      const sq = document.createElement("div");
+      if(i < doneKeys.length){
+        sq.className = "daySq on";
+        const parts = doneKeys[i].split("-").map(n=>parseInt(n,10));
+        if(parts.length === 3 && parts.every(n=>Number.isFinite(n))){
+          const [yy, mm, dd] = parts;
+          sq.title = `${yy}/${mm}/${dd}`;
+        }else{
+          sq.title = doneKeys[i];
+        }
+      }else{
+        sq.className = "daySq";
+        sq.title = "";
+      }
+      grid.appendChild(sq);
+    }
+    wrap.appendChild(grid);
+    card.appendChild(wrap);
+
+    const legend = document.createElement("div");
+    legend.className = "yearLegend";
+    legend.innerHTML = `
+      <div>${y} 年（365格）</div>
+      <div class="dots">
+        <span class="daySq legendSq"></span> 未打卡
+        <span class="daySq legendSq on"></span> 打卡过
+      </div>
+    `;
+    card.appendChild(legend);
+
+    gridList.appendChild(card);
+  }
+}
+function renderDetail(){
+  const taskId = currentDetailTaskId;
+  const t = state.tasks.find(x=>x.id===taskId);
+  if(!t) return;
+
+  const c = getCounts(taskId);
+  detailEmoji.textContent = t.emoji || "🐷";
+  detailName.textContent = t.name;
+  detailCounts.textContent = `今日 ${c.today} 次｜本月 ${c.month} 次｜本年 ${c.year} 次`;
+  detailChip.textContent = `✨ ${t.emoji || "🐷"}`;
+
+  const recs = getRecordsForTask(taskId).slice().sort((a,b)=>b.ts-a.ts);
+  recordList.innerHTML = "";
+  emptyRecords.classList.toggle("hidden", recs.length !== 0);
+
+  for(const r of recs){
+    const item = document.createElement("div");
+    item.className = "listItem";
+
+    const left = document.createElement("div");
+    left.className = "left";
+    left.innerHTML = `
+      <p class="t">${fmtTime(r.ts)}</p>
+      <div class="s">${r.note ? escapeHtml(r.note) : "（无备注）"}</div>
+    `;
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const edit = document.createElement("button");
+    edit.className = "iconBtn";
+    edit.textContent = "✎";
+    edit.title = "编辑记录";
+    edit.addEventListener("click", ()=> openLogModal({ taskId, mode:"edit", recordId: r.id }));
+
+    const del = document.createElement("button");
+    del.className = "iconBtn";
+    del.textContent = "🗑";
+    del.title = "删除记录";
+    del.addEventListener("click", ()=>{
+      if(confirm("确定删除这条记录吗？")){
+        deleteRecord(r.id);
+      }
+    });
+
+    actions.append(edit, del);
+    item.append(left, actions);
+    recordList.appendChild(item);
+  }
+}
+function renderAll(){
+  setTodayUI();
+  renderCheckin();
+  renderStats();
+  renderSettings();
+  if(!viewDetail.classList.contains("hidden")) renderDetail();
+}
+
+/** ========= 任务 CRUD ========= */
+let editingTaskId = null;
+function openTaskModal(taskId=null){
+  editingTaskId = taskId;
+  if(taskId){
+    const t = state.tasks.find(x=>x.id===taskId);
+    taskModalTitle.textContent = "编辑任务";
+    taskName.value = t?.name || "";
+    taskEmoji.value = t?.emoji || "";
+  }else{
+    taskModalTitle.textContent = "新建任务";
+    taskName.value = "";
+    taskEmoji.value = "";
+  }
+  overlayTask.classList.add("show");
+  setTimeout(()=> taskName.focus(), 0);
+}
+function closeTaskModal(){
+  overlayTask.classList.remove("show");
+  editingTaskId = null;
+}
+saveTaskBtn.addEventListener("click", ()=>{
+  const name = taskName.value.trim();
+  const emoji = taskEmoji.value.trim() || "🐷";
+  if(!name){
+    showToast("任务名不能为空");
+    taskName.focus();
+    return;
+  }
+  if(editingTaskId){
+    const t = state.tasks.find(x=>x.id===editingTaskId);
+    if(t){
+      t.name = name;
+      t.emoji = emoji;
+    }
+    saveState();
+    renderAll();
+    closeTaskModal();
+    showToast("已保存任务 ✨");
+  }else{
+    const order = state.tasks.length ? Math.max(...state.tasks.map(x=>x.order??0)) + 1 : 0;
+    state.tasks.push({
+      id: uid("task"),
+      name,
+      emoji,
+      monthGoal: null,
+      yearGoal: null,
+      createdAt: Date.now(),
+      order
+    });
+    saveState();
+    renderAll();
+    closeTaskModal();
+    showToast("任务创建成功 🐷");
+  }
+});
+cancelTaskBtn.addEventListener("click", closeTaskModal);
+closeTaskBtn.addEventListener("click", closeTaskModal);
+overlayTask.addEventListener("click", (e)=>{ if(e.target === overlayTask) closeTaskModal(); });
+
+function deleteTask(taskId){
+  state.tasks = state.tasks.filter(t=>t.id !== taskId);
+  state.records = state.records.filter(r=>r.taskId !== taskId);
+  sortTasks(state.tasks).forEach((t,i)=> t.order = i);
+  saveState();
+  renderAll();
+  showToast("已删除任务");
+}
+function moveTask(taskId, dir){
+  const tasks = sortTasks(state.tasks);
+  const idx = tasks.findIndex(t=>t.id===taskId);
+  if(idx<0) return;
+  const ni = idx + dir;
+  if(ni<0 || ni>=tasks.length) return;
+  const a = tasks[idx];
+  const b = tasks[ni];
+  const tmp = a.order;
+  a.order = b.order;
+  b.order = tmp;
+  saveState();
+  renderAll();
+}
+
+/** ========= 记录 CRUD ========= */
+let logContext = { taskId: null, mode: "new", recordId: null, presetTs: null };
+
+function openLogModal({ taskId, mode="new", recordId=null, presetTs=null }){
+  const t = state.tasks.find(x=>x.id===taskId);
+  if(!t) return;
+
+  logContext = { taskId, mode, recordId, presetTs };
+  logEmoji.textContent = t.emoji || "🐷";
+  logTaskName.textContent = t.name;
+
+  if(mode === "edit"){
+    const r = state.records.find(x=>x.id===recordId);
+    logModalTitle.textContent = "编辑记录";
+    deleteRecordBtn.classList.remove("hidden");
+    if(r){
+      const d = new Date(r.ts);
+      logTime.value = toDatetimeLocalValue(d);
+      logNote.value = r.note || "";
+    }else{
+      logTime.value = toDatetimeLocalValue(now());
+      logNote.value = "";
+    }
+  }else{
+    logModalTitle.textContent = "打卡/补录";
+    deleteRecordBtn.classList.add("hidden");
+    const base = (typeof presetTs === "number") ? new Date(presetTs) : now();
+    logTime.value = toDatetimeLocalValue(base);
+    logNote.value = "";
+  }
+
+  overlayLog.classList.add("show");
+  setTimeout(()=> logTime.focus(), 0);
+}
+function closeLogModal(){
+  overlayLog.classList.remove("show");
+  logContext = { taskId: null, mode: "new", recordId: null, presetTs: null };
+}
+saveLogBtn.addEventListener("click", ()=>{
+  const taskId = logContext.taskId;
+  const t = state.tasks.find(x=>x.id===taskId);
+  if(!t) return;
+
+  const dt = parseDatetimeLocalValue(logTime.value);
+  const ts = dt.getTime();
+  const note = logNote.value.trim();
+
+  if(logContext.mode === "edit"){
+    const r = state.records.find(x=>x.id===logContext.recordId);
+    if(r){
+      r.ts = ts;
+      r.note = note;
+    }
+    saveState();
+    renderAll();
+    closeLogModal();
+    showToast("记录已更新 ✨");
+  }else{
+    state.records.push({
+      id: uid("rec"),
+      taskId,
+      ts,
+      note
+    });
+    saveState();
+    // 同步月历选中日期到新记录日期
+    const nd = new Date(ts);
+    calYear = nd.getFullYear();
+    calMonth = nd.getMonth();
+    calSelectedDay = dayKey(nd);
+
+    renderAll();
+    closeLogModal();
+    showToast("已记录 🐷🍓");
+  }
+});
+deleteRecordBtn.addEventListener("click", ()=>{
+  if(logContext.mode !== "edit") return;
+  if(confirm("确定删除这条记录吗？")){
+    deleteRecord(logContext.recordId);
+    closeLogModal();
+  }
+});
+function deleteRecord(recordId){
+  state.records = state.records.filter(r=>r.id !== recordId);
+  saveState();
+  renderAll();
+  showToast("已删除记录");
+}
+cancelLogBtn.addEventListener("click", closeLogModal);
+closeLogBtn.addEventListener("click", closeLogModal);
+overlayLog.addEventListener("click", (e)=>{ if(e.target === overlayLog) closeLogModal(); });
+
+/** ========= 任务详情 ========= */
+function openDetail(taskId){
+  currentDetailTaskId = taskId;
+  hideAllViews();
+  setActiveTabUI("checkin");
+  viewDetail.classList.remove("hidden");
+  renderAll();
+}
+btnBackFromDetail.addEventListener("click", ()=>{
+  currentDetailTaskId = null;
+  hideAllViews();
+  setActiveTabUI("checkin");
+  viewCheckin.classList.remove("hidden");
+  renderAll();
+});
+btnDetailQuickAdd.addEventListener("click", ()=>{
+  if(!currentDetailTaskId) return;
+  openLogModal({ taskId: currentDetailTaskId, mode: "new" });
+});
+btnDetailAdd.addEventListener("click", ()=>{
+  if(!currentDetailTaskId) return;
+  openLogModal({ taskId: currentDetailTaskId, mode: "new" });
+});
+
+btnDetailDeleteData && btnDetailDeleteData.addEventListener("click", ()=>{
+  if(!currentDetailTaskId) return;
+  const t = state.tasks.find(x=>x.id===currentDetailTaskId);
+  const name = t ? t.name : "该任务";
+  if(confirm(`确定要删除「${name}」的全部打卡记录吗？此操作不可撤销。`)){
+    state.records = state.records.filter(r=>r.taskId !== currentDetailTaskId);
+    saveState();
+    renderAll();
+    showToast("已删除该任务的全部记录");
+  }
+});
+
+/** ========= 目标设置 ========= */
+let goalContext = { taskId:null, type:"month" };
+function openGoalModal(taskId, type){
+  const t = state.tasks.find(x=>x.id===taskId);
+  if(!t) return;
+
+  goalContext = { taskId, type };
+  goalEmoji.textContent = (t.emoji || "🎯");
+  goalTaskName.textContent = t.name;
+  if(type === "month"){
+    goalModalTitle.textContent = "设置本月目标";
+    goalTypeHint.textContent = "用于显示本月进度条";
+    goalValue.value = (typeof t.monthGoal === "number" && t.monthGoal>0) ? String(t.monthGoal) : "";
+  }else{
+    goalModalTitle.textContent = "设置本年目标";
+    goalTypeHint.textContent = "用于显示本年进度条";
+    goalValue.value = (typeof t.yearGoal === "number" && t.yearGoal>0) ? String(t.yearGoal) : "";
+  }
+  overlayGoal.classList.add("show");
+  setTimeout(()=> goalValue.focus(), 0);
+}
+function closeGoalModal(){
+  overlayGoal.classList.remove("show");
+  goalContext = { taskId:null, type:"month" };
+}
+saveGoalBtn.addEventListener("click", ()=>{
+  const t = state.tasks.find(x=>x.id===goalContext.taskId);
+  if(!t) return;
+
+  let v = goalValue.value.trim();
+  if(v === ""){
+    if(goalContext.type==="month") t.monthGoal = null;
+    else t.yearGoal = null;
+  }else{
+    const n = Number(v);
+    if(!Number.isFinite(n) || n < 0){
+      showToast("目标次数要是非负数字");
+      return;
+    }
+    if(n === 0){
+      if(goalContext.type==="month") t.monthGoal = null;
+      else t.yearGoal = null;
+    }else{
+      if(goalContext.type==="month") t.monthGoal = Math.floor(n);
+      else t.yearGoal = Math.floor(n);
+    }
+  }
+  saveState();
+  renderAll();
+  closeGoalModal();
+  showToast("目标已保存 🎯");
+});
+cancelGoalBtn.addEventListener("click", closeGoalModal);
+closeGoalBtn.addEventListener("click", closeGoalModal);
+overlayGoal.addEventListener("click", (e)=>{ if(e.target === overlayGoal) closeGoalModal(); });
+
+statsTaskSelect.addEventListener("change", ()=>{
+  if(!state.ui) state.ui = {};
+  state.ui.statsTaskId = statsTaskSelect.value;
+  saveState();
+  // 切任务时，默认把选中日放在当月今日（更顺手）
+  const n = now();
+  calYear = n.getFullYear();
+  calMonth = n.getMonth();
+  calSelectedDay = dayKey(n);
+  renderAll();
+});
+
+btnSetMonthGoal.addEventListener("click", ()=>{ const id = statsTaskSelect.value; if(id) openGoalModal(id, "month"); });
+btnEditMonthGoal.addEventListener("click", ()=>{ const id = statsTaskSelect.value; if(id) openGoalModal(id, "month"); });
+btnSetYearGoal.addEventListener("click", ()=>{ const id = statsTaskSelect.value; if(id) openGoalModal(id, "year"); });
+btnEditYearGoal.addEventListener("click", ()=>{ const id = statsTaskSelect.value; if(id) openGoalModal(id, "year"); });
+
+btnClearMonthGoal && btnClearMonthGoal.addEventListener("click", ()=>{
+  const id = statsTaskSelect.value;
+  if(!id) return;
+  const t = state.tasks.find(x=>x.id===id);
+  const name = t ? t.name : "该任务";
+  if(confirm(`确定删除「${name}」的月目标吗？`)){
+    if(t) t.monthGoal = null;
+    saveState();
+    renderAll();
+    showToast("已删除月目标");
+  }
+});
+btnClearYearGoal && btnClearYearGoal.addEventListener("click", ()=>{
+  const id = statsTaskSelect.value;
+  if(!id) return;
+  const t = state.tasks.find(x=>x.id===id);
+  const name = t ? t.name : "该任务";
+  if(confirm(`确定删除「${name}」的年目标吗？`)){
+    if(t) t.yearGoal = null;
+    saveState();
+    renderAll();
+    showToast("已删除年目标");
+  }
+});
+
+/** ========= 导入导出 ========= */
+function exportData(){
+  const payload = { version: 2, exportedAt: Date.now(), state };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `pig-checkin-backup-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast("已导出备份 🧾");
+}
+function importDataFile(e){
+  const file = e.target.files?.[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const payload = JSON.parse(reader.result);
+      if(payload && payload.state && payload.state.tasks && payload.state.records){
+        if(confirm("导入会覆盖当前数据，确定继续吗？")){
+          state = payload.state;
+          sortTasks(state.tasks).forEach((t,i)=> t.order = (typeof t.order==="number") ? t.order : i);
+          saveState();
+          // 重置月历到今天
+          const n = now();
+          calYear = n.getFullYear();
+          calMonth = n.getMonth();
+          calSelectedDay = dayKey(n);
+
+          renderAll();
+          showToast("已导入数据 ✨");
+          switchTab("checkin");
+        }
+      }else{
+        showToast("文件格式不对");
+      }
+    }catch(err){
+      showToast("读取失败，确认是 JSON 文件");
+    }finally{
+      e.target.value = "";
+    }
+  };
+  reader.readAsText(file, "utf-8");
+}
+
+/** ========= 小工具 ========= */
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, s=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[s]));
+}
+let toastTimer = null;
+function showToast(msg){
+  toast.textContent = msg;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> toast.classList.remove("show"), 1500);
+}
+
+/** 初次渲染 */
+renderAll();
+switchTab("checkin");
+</script>
+</body>
+</html>
